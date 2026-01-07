@@ -24,7 +24,7 @@
 
 ## Phase 1: Foundation & Core Data Models
 
-### Status: 🟢 Code Complete (Awaiting Xcode Integration)
+### Status: 🟢 Complete
 
 ### Completed Tasks
 
@@ -54,7 +54,7 @@
 - [x] `CurrencyFormatter.swift` - Formatting helpers for currency display
 - [x] `WineStyleDetector.swift` - Auto-detect wine color and sub-style from grapes, region, name
 - [x] `WineLabelScanner.swift` - Vision OCR text recognition with enhanced parsing
-- [x] `CameraService.swift` - Camera utilities (from earlier)
+- [x] `CameraService.swift` - Basic camera utilities
 
 #### Views (Complete)
 - [x] `MainTabView.swift` - 4 tabs: Cellar, Scan, Discover, Profile
@@ -66,58 +66,106 @@
 - [x] `SettingsView.swift` - Currency, rating style, temperature preferences
 - [x] `StatsView.swift` - Collection statistics
 
-#### Tests (Complete)
-- [x] `CuviaTests.swift` - Comprehensive unit tests using Swift Testing framework
-  - Wine model tests (initialization, display name, color/subStyle changes, quantity, markModified)
-  - Wine color tests (display names, sub-styles, Codable)
-  - Wine sub-style tests (parent colors, display names, descriptions)
-  - CellarEntry tests (initialization, add/remove bottles, total value, drinking window)
-  - UserPreferences tests (initialization, scan logic, subscription management)
-  - Grape tests (initialization, common grape lists)
-  - Temperature unit tests (conversions)
-  - Storage condition tests (display names, Codable)
-  - Currency service tests (initialization, conversion, rates)
-  - Currency formatter tests (formatting, ranges, compact numbers)
-  - **WineStyleDetector tests** (grape detection, region detection, sub-style inference)
-  - **ParsedWineInfo tests** (minimal info detection, summary generation)
-
-### Remaining Tasks
-
-- [ ] **Add files to Xcode project** - Files exist on disk but need to be connected to Xcode targets
-- [ ] **Build and fix compile errors** - Verify all code compiles correctly
-- [ ] **Run unit tests** - Validate all logic with Swift Testing
-
----
-
-## How to Add Files to Xcode
-
-1. Open `Cuvia.xcodeproj` in Xcode
-2. In Project Navigator, right-click on "Cuvia" folder
-3. Select "Add Files to Cuvia..."
-4. Navigate to `/Cuvia/Cuvia/` and select:
-   - `Models/` folder (includes `Enums/` subfolder)
-   - `Services/` folder (includes `Currency/` subfolder)
-   - `Views/` folder
-5. Ensure settings:
-   - ☐ Copy items if needed (UNCHECK - files already in place)
-   - ◉ Create groups (SELECT)
-   - ☑ Cuvia target (CHECK)
-6. For tests, right-click on "CuviaTests" folder and add `CuviaTests.swift`
-7. Build with `Cmd+B`
-8. Run tests with `Cmd+U`
-
 ---
 
 ## Phase 2: Camera & Label Scanning
 
-### Status: 🔴 Not Started
+### Status: 🟢 Complete
 
-### Planned Tasks
-- [ ] AVFoundation camera integration
-- [ ] Auto-capture when label detected
-- [ ] Multi-photo support (front + back labels)
-- [ ] Photo library picker integration
-- [ ] Image compression for CloudKit sync
+### Completed Tasks
+
+#### Services (Complete)
+- [x] `CameraService.swift` - **ENHANCED** - Full AVFoundation integration with:
+  - Live camera preview via session property
+  - Video frame output for real-time analysis
+  - High-resolution photo capture with HEVC support
+  - Flash mode control (auto/off)
+  - Focus and exposure point control
+  - Torch (flashlight) toggle
+  - Cleanup and session lifecycle management
+
+- [x] `LabelDetectionService.swift` - **NEW** - Vision framework label detection:
+  - Rectangle detection for label bounds
+  - Text region detection to confirm label presence
+  - Stability tracking (15 frames for stable detection)
+  - Normalized bounding box output (Vision coordinates)
+  - Frame-by-frame analysis from camera feed
+  - Auto-capture trigger when label is stable
+
+- [x] `ImageCompressionService.swift` - **NEW** - Image compression for CloudKit sync:
+  - Target 500KB for CloudKit sync (under 1MB limit)
+  - Progressive quality reduction to hit target
+  - Thumbnail generation (300px)
+  - Full resolution JPEG for local storage
+  - Resize with aspect ratio preservation
+  - Crop to normalized rect (Vision coordinates)
+  - Compression statistics reporting
+
+#### Views (Complete)
+- [x] `CameraPreviewView.swift` - **NEW** - UIViewRepresentable for AVFoundation:
+  - Wraps AVCaptureVideoPreviewLayer
+  - Automatic layout on bounds change
+  - Preview with `.resizeAspectFill` gravity
+
+- [x] `LabelOverlayView.swift` - **NEW** - Bounding box overlay UI:
+  - Dimmed mask with label cutout
+  - Animated corner markers (white → green when stable)
+  - Scanning line animation during detection
+  - "Ready to capture" indicator when stable
+  - Viewfinder guide when no detection
+  - Vision to SwiftUI coordinate conversion
+
+- [x] `ScanConfirmationView.swift` - **NEW** - Review parsed info:
+  - Image preview of captured label
+  - Parsed information display (name, vintage, producer, region, grapes, alcohol)
+  - Wine style badge (color + sub-style)
+  - Action buttons: Add to Cellar, Scan Back Label, Retake
+  - Handles case when minimal info detected
+
+- [x] `BackLabelPromptView.swift` - **NEW** - Prompt for back label:
+  - Front label thumbnail with checkmark
+  - Animated camera icon
+  - Explanation of back label benefits
+  - Scan Back Label / Skip buttons
+
+- [x] `ScannerView.swift` - **REWRITTEN** - Full camera scanning flow:
+  - State machine: initializing → scanning → processing → backLabelPrompt → confirmation
+  - Camera authorization handling
+  - Live preview with label detection overlay
+  - Auto-capture when label stable for ~0.5 seconds
+  - Manual capture button (turns green when ready)
+  - Flash toggle
+  - Photo library picker integration
+  - Front + back label flow with info merging
+  - Error states with retry
+
+#### Tests (Complete)
+- [x] ImageCompressionService tests (compression stats, formatting, constants)
+- [x] ScannerState tests (equality)
+- [x] LabelDetectionService tests (initial state, reset)
+- [x] CameraError tests (descriptions, recovery suggestions)
+
+---
+
+## How to Add Phase 2 Files to Xcode
+
+1. Open `Cuvia.xcodeproj` in Xcode
+2. In Project Navigator, right-click on "Cuvia/Services" folder
+3. Select "Add Files to Cuvia..."
+4. Navigate to `/Cuvia/Cuvia/Services/Scanner/` and select:
+   - `LabelDetectionService.swift`
+   - `ImageCompressionService.swift`
+5. Right-click on "Cuvia/Views" folder
+6. Create a new group called "Scanner"
+7. Add files from `/Cuvia/Cuvia/Views/Scanner/`:
+   - `CameraPreviewView.swift`
+   - `LabelOverlayView.swift`
+   - `ScanConfirmationView.swift`
+   - `BackLabelPromptView.swift`
+8. Update `ScannerView.swift` (already in Views folder)
+9. Update `CameraService.swift` (already in Services folder)
+10. Build with `Cmd+B`
+11. Run tests with `Cmd+U`
 
 ---
 
@@ -127,10 +175,10 @@
 
 ### Planned Tasks
 - [ ] Apple Foundation Models integration
-- [ ] Vision OCR text extraction
-- [ ] LLM label parsing prompts
+- [ ] LLM label parsing prompts (structured extraction)
+- [ ] Wine enrichment prompts (grape info, pairing suggestions)
 - [ ] Fallback API to Vercel backend
-- [ ] Perplexity Sonar for web enrichment
+- [ ] Perplexity Sonar for web enrichment (ratings, reviews)
 
 ---
 
@@ -140,9 +188,9 @@
 
 ### Planned Tasks
 - [ ] Drinking window notifications
-- [ ] Wine recommendations
-- [ ] Collection insights
-- [ ] Memory/history features
+- [ ] Wine recommendations based on preferences
+- [ ] Collection insights (stats, trends)
+- [ ] Memory/history features (when/where you drank it)
 
 ---
 
@@ -153,7 +201,7 @@
 ### Planned Tasks
 - [ ] SwiftData + CloudKit automatic sync
 - [ ] Conflict resolution
-- [ ] Image sync optimization
+- [ ] Image sync optimization (compressed only)
 
 ---
 
@@ -213,11 +261,14 @@ Cuvia/
 │   ├── Services/
 │   │   ├── WineRepository.swift
 │   │   ├── WineLabelScanner.swift
-│   │   ├── WineStyleDetector.swift      # NEW - Auto-detect wine styles
-│   │   ├── CameraService.swift
-│   │   └── Currency/
-│   │       ├── CurrencyService.swift    # NEW - Currency conversion
-│   │       └── CurrencyFormatter.swift  # NEW - Currency formatting
+│   │   ├── WineStyleDetector.swift
+│   │   ├── CameraService.swift              # ENHANCED in Phase 2
+│   │   ├── Currency/
+│   │   │   ├── CurrencyService.swift
+│   │   │   └── CurrencyFormatter.swift
+│   │   └── Scanner/                          # NEW in Phase 2
+│   │       ├── LabelDetectionService.swift
+│   │       └── ImageCompressionService.swift
 │   └── Views/
 │       ├── MainTabView.swift
 │       ├── CellarView.swift
@@ -225,11 +276,16 @@ Cuvia/
 │       ├── AddWineView.swift
 │       ├── EditWineView.swift
 │       ├── AddTastingNoteView.swift
-│       ├── ScannerView.swift
+│       ├── ScannerView.swift                 # REWRITTEN in Phase 2
 │       ├── SettingsView.swift
-│       └── StatsView.swift
+│       ├── StatsView.swift
+│       └── Scanner/                          # NEW in Phase 2
+│           ├── CameraPreviewView.swift
+│           ├── LabelOverlayView.swift
+│           ├── ScanConfirmationView.swift
+│           └── BackLabelPromptView.swift
 ├── CuviaTests/
-│   └── CuviaTests.swift            # Unit tests (Swift Testing) - UPDATED
+│   └── CuviaTests.swift                      # UPDATED with Phase 2 tests
 └── CuviaUITests/
     ├── CuviaUITests.swift
     └── CuviaUITestsLaunchTests.swift
@@ -250,18 +306,72 @@ Cuvia/
 
 ---
 
+## Phase 2 Scanner Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     SCANNER STATE MACHINE                    │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌─────────────┐                                            │
+│  │ initializing│──── check auth ────┐                       │
+│  └─────────────┘                    │                       │
+│         │                           ▼                       │
+│         │ authorized        ┌──────────────┐                │
+│         │                   │ notAuthorized│                │
+│         ▼                   └──────────────┘                │
+│  ┌─────────────┐                                            │
+│  │  scanning   │◄─────── retake ──────────────┐             │
+│  └─────────────┘                              │             │
+│         │                                     │             │
+│         │ capture (auto or manual)            │             │
+│         ▼                                     │             │
+│  ┌─────────────┐                              │             │
+│  │ processing  │                              │             │
+│  └─────────────┘                              │             │
+│         │                                     │             │
+│         │ front label done                    │             │
+│         ▼                                     │             │
+│  ┌───────────────┐                            │             │
+│  │backLabelPrompt│                            │             │
+│  └───────────────┘                            │             │
+│         │                                     │             │
+│    ┌────┴────┐                                │             │
+│    │         │                                │             │
+│  scan      skip                               │             │
+│  back        │                                │             │
+│    │         ▼                                │             │
+│    │  ┌─────────────┐                         │             │
+│    │  │confirmation │─────────────────────────┘             │
+│    │  └─────────────┘                                       │
+│    │         │                                              │
+│    │       confirm                                          │
+│    │         ▼                                              │
+│    │  ┌─────────────┐                                       │
+│    └──│  scanning   │  (for back label)                     │
+│       └─────────────┘                                       │
+│              │                                              │
+│            capture                                          │
+│              ▼                                              │
+│       ┌─────────────┐                                       │
+│       │confirmation │───── confirm ────► onScanComplete     │
+│       └─────────────┘                                       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
 ## Next Steps
 
 ### Immediate (You)
-1. **Open Xcode** and add files to project (see instructions above)
+1. **Open Xcode** and add Phase 2 files to project (see instructions above)
 2. **Build** (`Cmd+B`) and fix any compile errors
 3. **Run tests** (`Cmd+U`) to validate logic
+4. **Test on device** - Camera features require a real device
 
 ### After Xcode Integration
-1. Begin **Phase 2: Camera & Label Scanning**
-   - AVFoundation camera integration
-   - Auto-capture when label detected
-   - Multi-photo support (front + back labels)
-2. Begin **Phase 3: On-Device AI**
+1. Begin **Phase 3: On-Device AI**
    - Apple Foundation Models integration
-   - LLM label parsing prompts
+   - LLM prompts for structured label parsing
+   - Fallback API setup

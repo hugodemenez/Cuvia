@@ -152,4 +152,24 @@ enum WineSubStyle: String, Codable, CaseIterable, Identifiable {
             return .red // Default, will use customSubStyle
         }
     }
+    
+    /// Returns the sub-styles available for a given wine color
+    static func subStyles(for color: WineColor) -> [WineSubStyle] {
+        switch color {
+        case .red:
+            return [.lightRed, .mediumRed, .fullBodiedRed, .fortifiedRed]
+        case .white:
+            return [.lightCrispWhite, .aromaticWhite, .fullBodiedWhite, .dessertWhite]
+        case .rose:
+            return [.paleRose, .darkRose]
+        case .sparkling:
+            return [.champagne, .cremant, .prosecco, .cava, .petNat, .sparklingOther]
+        case .orange:
+            return [.skinContact]
+        case .fortified:
+            return [.sherry, .port, .madeira, .vermouth]
+        case .dessert:
+            return [.lateHarvest, .nobleRot, .iceWine, .vinSanto]
+        }
+    }
 }

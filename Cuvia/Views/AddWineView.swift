@@ -7,7 +7,6 @@
 
 import SwiftUI
 import SwiftData
-import PhotosUI
 
 /// View for manually adding a new wine to the cellar
 struct AddWineView: View {
@@ -47,12 +46,6 @@ struct AddWineView: View {
     
     @State private var grapeText = ""
     
-    // MARK: - Scanner
-    
-    @State private var showingScanner = false
-    @State private var selectedPhoto: PhotosPickerItem?
-    @State private var labelImageData: Data?
-    
     // MARK: - Validation
     
     var isValid: Bool {
@@ -68,7 +61,6 @@ struct AddWineView: View {
     var body: some View {
         NavigationStack {
             Form {
-                scanSection
                 wineInfoSection
                 styleSection
                 cellarSection
@@ -90,18 +82,6 @@ struct AddWineView: View {
                     .disabled(!isValid)
                 }
             }
-            .sheet(isPresented: $showingScanner) {
-                ScannerView { parsedInfo in
-                    applyParsedInfo(parsedInfo)
-                }
-            }
-            .onChange(of: selectedPhoto) { _, newValue in
-                Task {
-                    if let data = try? await newValue?.loadTransferable(type: Data.self) {
-                        labelImageData = data
-                    }
-                }
-            }
             .onChange(of: selectedColor) { _, _ in
                 // Reset sub-style when color changes
                 selectedSubStyle = nil
@@ -110,29 +90,6 @@ struct AddWineView: View {
     }
     
     // MARK: - Sections
-    
-    private var scanSection: some View {
-        Section {
-            Button {
-                showingScanner = true
-            } label: {
-                Label("Scan Wine Label", systemImage: "camera.viewfinder")
-            }
-            
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                Label("Choose from Library", systemImage: "photo.on.rectangle")
-            }
-            
-            if labelImageData != nil {
-                HStack {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                    Text("Label image captured")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
     
     private var wineInfoSection: some View {
         Section("Wine Information") {
@@ -262,7 +219,7 @@ struct AddWineView: View {
             color: selectedColor,
             subStyle: selectedSubStyle,
             customSubStyle: customSubStyle.isEmpty ? nil : customSubStyle,
-            scanSource: labelImageData != nil ? .photoLibrary : .manual
+            scanSource: .manual
         )
         
         // Create cellar entry
@@ -304,34 +261,11 @@ struct AddWineView: View {
             }
         }
         
-        // Add label image if captured
-        if let imageData = labelImageData {
-            let labelImage = LabelImage(imageData: imageData, labelType: .front)
-            labelImage.wine = wine
-            wine.labelImages.append(labelImage)
-            modelContext.insert(labelImage)
-        }
-        
         // Insert wine and cellar entry
         modelContext.insert(wine)
         modelContext.insert(cellarEntry)
         
         dismiss()
-    }
-    
-    private func applyParsedInfo(_ info: ParsedWineInfo) {
-        if let possibleName = info.possibleName {
-            name = possibleName
-        }
-        if let parsedVintage = info.vintage {
-            vintage = parsedVintage
-        }
-        if let alcohol = info.alcoholContent {
-            alcoholContent = alcohol
-        }
-        if !info.grapeVarieties.isEmpty {
-            grapeText = info.grapeVarieties.joined(separator: ", ")
-        }
     }
 }
 

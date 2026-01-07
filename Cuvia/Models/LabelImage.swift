@@ -8,6 +8,7 @@
 import Foundation
 import SwiftData
 import CoreGraphics
+import UIKit
 
 /// An image of a wine label, stored for future 3D visualization
 @Model
@@ -103,5 +104,10 @@ final class LabelImage {
     var compressionRatio: Double? {
         guard let compressed = compressedImageData, !imageData.isEmpty else { return nil }
         return Double(compressed.count) / Double(imageData.count)
+    }
+    
+    /// Returns a UIImage from the stored image data
+    var image: UIImage? {
+        UIImage(data: imageData)
     }
 }

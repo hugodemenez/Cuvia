@@ -15,13 +15,32 @@ struct WineDetailView: View {
     @State private var showingEditSheet = false
     @State private var showingAddTastingNote = false
     
+    // Image carousel state
+    @State private var showingImageViewer = false
+    @State private var selectedImageIndex = 0
+    
+    // AI Summary state
+    @State private var wineSummary: WineSummary?
+    @State private var isLoadingSummary = false
+    @State private var summaryService = WineSummaryService()
+    
     var body: some View {
         List {
+            // Label Images Carousel Section (if any images exist)
+            if !wine.labelImages.isEmpty {
+                labelImagesSection
+            }
+            
             // Header Section
             headerSection
             
             // Details Section
             detailsSection
+            
+            // AI Summary Section
+            if WineSummaryService.isAvailable {
+                summarySection
+            }
             
             // Cellar Section
             if let cellarEntry = wine.cellarEntry {
@@ -43,6 +62,12 @@ struct WineDetailView: View {
             }
             
             ToolbarItem(placement: .navigationBarTrailing) {
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+            }
+            
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Edit") {
                     showingEditSheet = true
                 }
@@ -54,6 +79,43 @@ struct WineDetailView: View {
         .sheet(isPresented: $showingAddTastingNote) {
             AddTastingNoteView(wine: wine)
         }
+        .fullScreenCover(isPresented: $showingImageViewer) {
+            WineImageCarouselView(
+                images: wine.labelImages.compactMap { $0.image },
+                labels: wine.labelImages.map { $0.labelType },
+                initialIndex: selectedImageIndex
+            )
+        }
+        .task {
+            await generateSummary()
+        }
+    }
+    
+    // MARK: - Label Images Carousel Section
+    
+    private var labelImagesSection: some View {
+        Section {
+            TabView(selection: $selectedImageIndex) {
+                ForEach(Array(wine.labelImages.enumerated()), id: \.element.id) { index, labelImage in
+                    if let uiImage = labelImage.image {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 200)
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .tag(index)
+                    }
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: wine.labelImages.count > 1 ? .automatic : .never))
+            .frame(height: 220)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                showingImageViewer = true
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
     }
     
     // MARK: - Header Section
@@ -74,15 +136,14 @@ struct WineDetailView: View {
                     }
                 }
                 
-                // Wine name
-                Text(wine.name)
-                    .font(.title)
-                    .fontWeight(.bold)
+                // Wine name - styled like other labels
+                Label(wine.name, systemImage: "wineglass")
+                    .font(.subheadline)
                 
                 // Producer
                 if let producer = wine.producer {
-                    Text(producer.name)
-                        .font(.headline)
+                    Label(producer.name, systemImage: "building.2")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 
@@ -114,23 +175,8 @@ struct WineDetailView: View {
                 }
             }
             
-            LabeledContent("Color") {
-                Text(wine.color.displayName)
-            }
-            
-            if let subStyle = wine.subStyleDisplayName {
-                LabeledContent("Style") {
-                    Text(subStyle)
-                }
-            }
-            
             LabeledContent("Added") {
                 Text(wine.dateAdded, style: .date)
-            }
-            
-            LabeledContent("Source") {
-                Label(wine.scanSource.displayName, systemImage: wine.scanSource.systemImage)
-                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -189,16 +235,13 @@ struct WineDetailView: View {
             
             // Drink button
             if entry.quantity > 0 {
-                Button {
+                Button(role: .destructive) {
                     withAnimation {
                         entry.drinkBottle()
                     }
                 } label: {
                     Label("Drink a Bottle", systemImage: "wineglass")
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
             }
         }
     }
@@ -246,6 +289,72 @@ struct WineDetailView: View {
         case .drinkSoon: return .orange
         case .pastPeak: return .red
         }
+    }
+    
+    // MARK: - Summary Section
+    
+    @ViewBuilder
+    private var summarySection: some View {
+        Section("About This Wine") {
+            if isLoadingSummary {
+                HStack {
+                    ProgressView()
+                        .padding(.trailing, 8)
+                    Text("Generating summary...")
+                        .foregroundStyle(.secondary)
+                }
+            } else if let summary = wineSummary, !summary.isEmpty {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !summary.terroir.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Region & Terroir", systemImage: "map")
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                            Text(summary.terroir)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    
+                    if !summary.pairings.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Food Pairings", systemImage: "fork.knife")
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                            ForEach(summary.pairings, id: \.self) { pairing in
+                                Text("• \(pairing)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } else {
+                Text("Summary unavailable")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+    
+    private func generateSummary() async {
+        guard WineSummaryService.isAvailable, wineSummary == nil else { return }
+        isLoadingSummary = true
+        wineSummary = await summaryService.generateSummary(for: wine)
+        isLoadingSummary = false
+    }
+    
+    // MARK: - Share Content
+    
+    private var shareText: String {
+        var parts: [String] = []
+        parts.append("🍷 \(wine.displayName)")
+        if let producer = wine.producer { parts.append("Producer: \(producer.name)") }
+        if let region = wine.region { parts.append("Region: \(region.fullName)") }
+        if !wine.grapes.isEmpty { parts.append("Grapes: \(wine.grapesDisplayString)") }
+        parts.append("Style: \(wine.color.displayName)\(wine.subStyleDisplayName.map { " - \($0)" } ?? "")")
+        if let alcohol = wine.alcoholContent { parts.append("Alcohol: \(String(format: "%.1f%%", alcohol))") }
+        return parts.joined(separator: "\n")
     }
 }
 

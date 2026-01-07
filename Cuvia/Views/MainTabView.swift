@@ -20,39 +20,33 @@ struct MainTabView: View {
                 }
                 .tag(0)
             
-            ScanTabView()
-                .tabItem {
-                    Label("Scan", systemImage: "camera.viewfinder")
-                }
-                .tag(1)
-            
             DiscoverView()
                 .tabItem {
                     Label("Discover", systemImage: "sparkles")
                 }
-                .tag(2)
+                .tag(1)
             
             ProfileView()
                 .tabItem {
                     Label("Profile", systemImage: "person.circle")
                 }
-                .tag(3)
+                .tag(2)
         }
     }
 }
 
 // MARK: - Placeholder Views
 
-/// Placeholder for Discover tab (AI insights)
+/// Discover tab for food-wine pairings
 struct DiscoverView: View {
     var body: some View {
         NavigationStack {
             ContentUnavailableView {
-                Label("Insights Coming Soon", systemImage: "sparkles")
+                Label("Pairings Coming Soon", systemImage: "fork.knife")
             } description: {
-                Text("AI-powered wine insights and recommendations will appear here.")
+                Text("Discover perfect food and wine pairings. AI-powered recommendations will help you find the ideal match for any meal.")
             }
-            .navigationTitle("Discover")
+            .navigationTitle("Pairings")
         }
     }
 }
@@ -88,47 +82,6 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Profile")
-        }
-    }
-}
-
-/// Wrapper for scan tab entry point
-struct ScanTabView: View {
-    @State private var showingScanner = false
-    
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
-                Image(systemName: "camera.viewfinder")
-                    .font(.system(size: 80))
-                    .foregroundStyle(.secondary)
-                
-                Text("Scan Wine Label")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                
-                Text("Point your camera at a wine label to automatically identify and add it to your cellar")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
-                
-                Button {
-                    showingScanner = true
-                } label: {
-                    Label("Start Scanning", systemImage: "camera")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding(.horizontal, 40)
-            }
-            .navigationTitle("Scan")
-            .sheet(isPresented: $showingScanner) {
-                ScannerView { _ in
-                    // Handle scan result
-                }
-            }
         }
     }
 }

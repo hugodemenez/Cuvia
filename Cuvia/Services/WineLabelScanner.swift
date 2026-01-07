@@ -217,10 +217,17 @@ struct ParsedWineInfo {
     var producer: String?
     var appellation: String?
     
+    // User-overridable color and style
+    var overrideColor: WineColor?
+    var overrideSubStyle: WineSubStyle?
+    
     // MARK: - Style Detection
     
-    /// Suggested wine color based on parsed information
+    /// Suggested wine color based on parsed information (or user override)
     var suggestedColor: WineColor {
+        if let override = overrideColor {
+            return override
+        }
         let (color, _) = WineStyleDetector.detectStyle(
             grapes: grapeVarieties,
             region: region,
@@ -229,8 +236,11 @@ struct ParsedWineInfo {
         return color
     }
     
-    /// Suggested sub-style based on parsed information
+    /// Suggested sub-style based on parsed information (or user override)
     var suggestedSubStyle: WineSubStyle? {
+        if let override = overrideSubStyle {
+            return override
+        }
         let (_, subStyle) = WineStyleDetector.detectStyle(
             grapes: grapeVarieties,
             region: region,

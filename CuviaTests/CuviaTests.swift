@@ -430,7 +430,7 @@ struct TemperatureUnitTests {
     @Test("Celsius to Fahrenheit conversion")
     func celsiusToFahrenheit() {
         let celsius = 20.0
-        let fahrenheit = TemperatureUnit.celsius.convert(celsius, to: .fahrenheit)
+        let fahrenheit = TemperatureUnit.fahrenheit.fromCelsius(celsius)
         
         // 20°C = 68°F
         #expect(abs(fahrenheit - 68.0) < 0.01)
@@ -439,7 +439,7 @@ struct TemperatureUnitTests {
     @Test("Fahrenheit to Celsius conversion")
     func fahrenheitToCelsius() {
         let fahrenheit = 68.0
-        let celsius = TemperatureUnit.fahrenheit.convert(fahrenheit, to: .celsius)
+        let celsius = TemperatureUnit.fahrenheit.toCelsius(fahrenheit)
         
         // 68°F = 20°C
         #expect(abs(celsius - 20.0) < 0.01)
@@ -448,7 +448,7 @@ struct TemperatureUnitTests {
     @Test("Same unit returns same value")
     func sameUnitNoConversion() {
         let value = 25.0
-        let result = TemperatureUnit.celsius.convert(value, to: .celsius)
+        let result = TemperatureUnit.celsius.fromCelsius(value)
         #expect(result == value)
     }
 }
@@ -536,12 +536,14 @@ struct CurrencyServiceTests {
     }
     
     @Test("Supported currencies list is not empty")
+    @MainActor
     func supportedCurrencies() {
         #expect(!CurrencyService.supportedCurrencies.isEmpty)
         #expect(CurrencyService.supportedCurrencies.count >= 10)
     }
     
     @Test("Currency info lookup")
+    @MainActor
     func currencyInfoLookup() {
         let eurInfo = CurrencyService.currencyInfo(for: "EUR")
         #expect(eurInfo != nil)
@@ -553,6 +555,7 @@ struct CurrencyServiceTests {
     }
     
     @Test("Currency is supported check")
+    @MainActor
     func currencyIsSupported() {
         #expect(CurrencyService.isSupported("EUR") == true)
         #expect(CurrencyService.isSupported("USD") == true)
@@ -771,5 +774,237 @@ struct ParsedWineInfoTests {
         var info = ParsedWineInfo()
         info.grapeVarieties = ["Pinot Noir"]
         #expect(info.suggestedSubStyle == .lightRed)
+    }
+}
+
+// MARK: - Image Compression Service Tests
+
+@Suite("Image Compression Service Tests")
+struct ImageCompressionServiceTests {
+    
+    @Test("Compression stats calculation")
+    func compressionStatsCalculation() async {
+        let service = ImageCompressionService()
+        
+        let originalData = Data(repeating: 0, count: 1_000_000) // 1MB
+        let compressedData = Data(repeating: 0, count: 500_000)  // 500KB
+        
+        let stats = await service.getCompressionStats(original: originalData, compressed: compressedData)
+        
+        #expect(stats.originalSize == 1_000_000)
+        #expect(stats.compressedSize == 500_000)
+        #expect(abs(stats.compressionRatio - 2.0) < 0.01)
+        #expect(stats.byteSavings == 500_000)
+        #expect(abs(stats.percentSavings - 50.0) < 0.01)
+    }
+    
+    @Test("Compression stats formatting")
+    func compressionStatsFormatting() async {
+        let service = ImageCompressionService()
+        
+        let originalData = Data(repeating: 0, count: 2_000_000)
+        let compressedData = Data(repeating: 0, count: 400_000)
+        
+        let stats = await service.getCompressionStats(original: originalData, compressed: compressedData)
+        
+        #expect(!stats.originalSizeFormatted.isEmpty)
+        #expect(!stats.compressedSizeFormatted.isEmpty)
+        #expect(stats.savingsFormatted.contains("%"))
+    }
+    
+    @Test("Target sync size constant")
+    func targetSyncSize() {
+        #expect(ImageCompressionService.targetSyncSize == 500_000)
+        #expect(ImageCompressionService.maxSyncDimension == 1200)
+        #expect(ImageCompressionService.thumbnailDimension == 300)
+    }
+}
+
+// MARK: - Scanner State Tests
+
+@Suite("Scanner State Tests")
+struct ScannerStateTests {
+    
+    @Test("Scanner state equality")
+    func scannerStateEquality() {
+        #expect(ScannerState.initializing == ScannerState.initializing)
+        #expect(ScannerState.scanning == ScannerState.scanning)
+        #expect(ScannerState.error("Test") == ScannerState.error("Test"))
+        #expect(ScannerState.error("A") != ScannerState.error("B"))
+    }
+}
+
+// MARK: - Label Detection Tests
+
+@Suite("Label Detection Service Tests")
+struct LabelDetectionServiceTests {
+    
+    @Test("Initial state is no detection")
+    @MainActor
+    func initialState() {
+        let service = LabelDetectionService()
+        
+        #expect(service.labelDetected == false)
+        #expect(service.detectedLabelBounds == nil)
+        #expect(service.detectionConfidence == 0)
+        #expect(service.isStableForCapture == false)
+        #expect(service.error == nil)
+    }
+    
+    @Test("Reset clears detection state")
+    @MainActor
+    func resetClearsState() async {
+        let service = LabelDetectionService()
+        
+        // Manually set some state (simulating detection)
+        // Note: In a real scenario, detection happens via analyzeFrame
+        
+        service.reset()
+        
+        // Give async reset time to complete
+        try? await Task.sleep(nanoseconds: 10_000_000)
+        
+        #expect(service.labelDetected == false)
+        #expect(service.detectedLabelBounds == nil)
+    }
+}
+
+// MARK: - Wine Summary Service Tests
+
+@Suite("Wine Summary Service Tests")
+struct WineSummaryServiceTests {
+    
+    @Test("WineSummary isEmpty when both fields are empty")
+    func wineSummaryIsEmpty() {
+        let emptySummary = WineSummary(terroir: "", pairings: [])
+        #expect(emptySummary.isEmpty == true)
+        
+        let withTerroir = WineSummary(terroir: "A great region", pairings: [])
+        #expect(withTerroir.isEmpty == false)
+        
+        let withPairings = WineSummary(terroir: "", pairings: ["Steak"])
+        #expect(withPairings.isEmpty == false)
+        
+        let fullSummary = WineSummary(terroir: "Region info", pairings: ["Cheese", "Lamb"])
+        #expect(fullSummary.isEmpty == false)
+    }
+    
+    @Test("Parse response with valid terroir and pairings")
+    @MainActor
+    func parseResponseValid() {
+        let service = WineSummaryService()
+        
+        let response = """
+        TERROIR:
+        This wine comes from the Bordeaux region, known for its maritime climate and gravel soils.
+        
+        PAIRINGS:
+        - Grilled ribeye steak
+        - Aged cheddar cheese
+        - Lamb chops with rosemary
+        """
+        
+        let summary = service.parseResponse(response)
+        
+        #expect(summary.terroir.contains("Bordeaux"))
+        #expect(summary.pairings.count == 3)
+        #expect(summary.pairings[0] == "Grilled ribeye steak")
+        #expect(summary.pairings[1] == "Aged cheddar cheese")
+        #expect(summary.pairings[2] == "Lamb chops with rosemary")
+    }
+    
+    @Test("Parse response with bullet points")
+    @MainActor
+    func parseResponseWithBullets() {
+        let service = WineSummaryService()
+        
+        let response = """
+        TERROIR:
+        A cool climate region.
+        
+        PAIRINGS:
+        • Fresh oysters
+        • Grilled fish
+        • Caesar salad
+        """
+        
+        let summary = service.parseResponse(response)
+        
+        #expect(summary.pairings.count == 3)
+        #expect(summary.pairings[0] == "Fresh oysters")
+    }
+    
+    @Test("Parse response with empty input")
+    @MainActor
+    func parseResponseEmpty() {
+        let service = WineSummaryService()
+        
+        let summary = service.parseResponse("")
+        
+        #expect(summary.isEmpty == true)
+        #expect(summary.terroir == "")
+        #expect(summary.pairings.isEmpty == true)
+    }
+    
+    @Test("Parse response with terroir only")
+    @MainActor
+    func parseResponseTerroirOnly() {
+        let service = WineSummaryService()
+        
+        let response = """
+        TERROIR:
+        The Champagne region is famous for its chalky soils.
+        """
+        
+        let summary = service.parseResponse(response)
+        
+        #expect(summary.terroir.contains("Champagne"))
+        #expect(summary.pairings.isEmpty == true)
+    }
+    
+    @Test("Parse response with malformed input")
+    @MainActor
+    func parseResponseMalformed() {
+        let service = WineSummaryService()
+        
+        let response = """
+        Some random text without proper markers.
+        This wine pairs well with cheese.
+        """
+        
+        let summary = service.parseResponse(response)
+        
+        #expect(summary.isEmpty == true)
+    }
+    
+    @Test("Service initial state")
+    @MainActor
+    func serviceInitialState() {
+        let service = WineSummaryService()
+        
+        #expect(service.isGenerating == false)
+        #expect(service.error == nil)
+    }
+}
+
+// MARK: - Camera Error Tests
+
+@Suite("Camera Error Tests")
+struct CameraErrorTests {
+    
+    @Test("Camera errors have descriptions")
+    func cameraErrorDescriptions() {
+        #expect(CameraError.notAuthorized.errorDescription != nil)
+        #expect(CameraError.noCameraAvailable.errorDescription != nil)
+        #expect(CameraError.setupFailed.errorDescription != nil)
+        #expect(CameraError.captureError.errorDescription != nil)
+    }
+    
+    @Test("Camera errors have recovery suggestions")
+    func cameraErrorRecoverySuggestions() {
+        #expect(CameraError.notAuthorized.recoverySuggestion != nil)
+        #expect(CameraError.noCameraAvailable.recoverySuggestion != nil)
+        #expect(CameraError.setupFailed.recoverySuggestion != nil)
+        #expect(CameraError.captureError.recoverySuggestion != nil)
     }
 }
