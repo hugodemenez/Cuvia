@@ -12,9 +12,21 @@ import SwiftData
 struct CuviaApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            Wine.self,
+            Producer.self,
+            Region.self,
+            Grape.self,
+            TastingNote.self,
+            CellarEntry.self,
+            LabelImage.self,
+            UserPreferences.self
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        
+        let modelConfiguration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false,
+            cloudKitDatabase: .automatic // Enable CloudKit sync
+        )
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
@@ -25,7 +37,7 @@ struct CuviaApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MainTabView()
         }
         .modelContainer(sharedModelContainer)
     }

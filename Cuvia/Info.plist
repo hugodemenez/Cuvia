@@ -6,5 +6,9 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Cuvia needs camera access to scan wine labels and add wines to your collection.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Cuvia needs photo library access to select wine label images.</string>
 </dict>
 </plist>
